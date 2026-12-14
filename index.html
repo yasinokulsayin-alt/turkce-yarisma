@@ -105,6 +105,14 @@
       animation: pulseSoft 1.8s infinite;
     }
 
+    @keyframes pulseUrgent {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.08); }
+    }
+    .animate-urgent {
+      animation: pulseUrgent 0.6s infinite;
+    }
+
     .card-surface {
       background-color: var(--bg-card);
       border: 1px solid rgba(148, 163, 184, 0.14);
@@ -125,6 +133,17 @@
       transform: scale(0.98);
     }
 
+    /* Kahoot tarzı telefon sadece-cevap butonları */
+    .pad-btn {
+      transition: transform 0.14s ease, filter 0.14s ease;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .pad-btn:active:not(:disabled) {
+      transform: scale(0.95);
+      filter: brightness(1.1);
+    }
+
     .option-correct {
       background-color: rgba(52, 211, 153, 0.16) !important;
       border-color: #34d399 !important;
@@ -143,6 +162,25 @@
 
   <!-- Bildirim (Toast) Alanı -->
   <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
+
+  <!-- Özel Onay Penceresi (Öğrenci Çıkarma / Modal) -->
+  <div id="confirm-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="card-surface rounded-3xl p-6 max-w-sm w-full shadow-2xl border border-slate-600/60 animate-fade-in">
+      <div class="w-12 h-12 rounded-2xl bg-[#f87171]/15 text-[#f87171] flex items-center justify-center text-xl mb-4">
+        <i class="fa-solid fa-user-xmark"></i>
+      </div>
+      <h3 id="confirm-modal-title" class="font-times text-2xl font-bold text-white mb-2">Öğrenciyi Odadan Çıkar</h3>
+      <p id="confirm-modal-msg" class="text-slate-300 text-sm mb-6 leading-relaxed"></p>
+      <div class="flex items-center justify-end gap-2.5">
+        <button id="btn-confirm-cancel" type="button" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-sm cursor-pointer">
+          Vazgeç
+        </button>
+        <button id="btn-confirm-ok" type="button" class="px-5 py-2.5 rounded-xl bg-[#f87171] hover:bg-red-500 text-[#0f172a] font-bold text-sm cursor-pointer">
+          Odadan Çıkar
+        </button>
+      </div>
+    </div>
+  </div>
 
   <!-- Yükleniyor Ekranı -->
   <div id="view-loading" class="fixed inset-0 z-40 flex flex-col items-center justify-center bg-[#0f172a]">
@@ -176,7 +214,7 @@
               Öğretmen / Akıllı Tahta
             </h2>
             <p class="text-slate-400 text-sm sm:text-base leading-relaxed mb-6">
-              Yeni bir 4 haneli oda kodu oluşturun, 60 saniyelik sayaçla soruları yönetin ve canlı liderlik tablosunu tahtada takip edin.
+              4 haneli oda kodu ve QR kod oluşturun, tam ekran modunda süre ekleyerek ve öğrencileri yöneterek yarışmayı başlatın.
             </p>
           </div>
           <div class="inline-flex items-center gap-2 text-[#34d399] font-semibold text-base">
@@ -195,7 +233,7 @@
               Öğrenci / Telefon Ekranı
             </h2>
             <p class="text-slate-400 text-sm sm:text-base leading-relaxed mb-6">
-              Tahtadaki 4 haneli oda kodunu girerek yarışmaya katılın. Hızlı ve doğru yanıtlarla en yüksek puanı toplayın!
+              Tahtadaki QR kodu okutun veya 4 haneli oda kodunu girin. Tahtadan soruyu okuyup telefonunuzdan hızla yanıtlayın!
             </p>
           </div>
           <div class="inline-flex items-center gap-2 text-[#a78bfa] font-semibold text-base">
@@ -209,14 +247,18 @@
 
   <!-- 2. ÖĞRETMEN LOBİ EKRANI -->
   <section id="view-teacher-lobby" class="hidden flex-1 flex flex-col p-4 sm:p-8 max-w-6xl w-full mx-auto animate-fade-in">
-    <div class="flex flex-wrap items-center justify-between gap-4 mb-8">
+    <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
       <button id="btn-teacher-back-home" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-medium transition cursor-pointer">
         <i class="fa-solid fa-arrow-left mr-2"></i>Ana Menü
       </button>
-      <div class="flex items-center gap-3">
+      <div class="flex flex-wrap items-center gap-2.5">
         <span class="px-3 py-1.5 rounded-xl bg-[#fbbf24]/15 text-[#fbbf24] text-sm font-semibold border border-[#fbbf24]/30">
-          <i class="fa-solid fa-list-ol mr-1.5"></i>30 Soru (15 Fiilimsi + 15 Cümlenin Ögeleri)
+          <i class="fa-solid fa-list-ol mr-1.5"></i>30 Soru (15 Fiilimsi + 15 Öge)
         </span>
+        <button type="button" class="btn-fullscreen-toggle px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-sm font-semibold transition cursor-pointer flex items-center gap-2">
+          <i class="fa-solid fa-expand text-[#34d399]"></i>
+          <span>Tam Ekran</span>
+        </button>
       </div>
     </div>
 
@@ -240,7 +282,7 @@
         <!-- Önizleme / Yerel Dosya Uyarısı -->
         <div id="lobby-local-guide" class="hidden w-full mb-3 p-3 rounded-xl bg-[#fbbf24]/10 border border-[#fbbf24]/30 text-left text-xs text-slate-200 leading-relaxed">
           <p class="font-bold text-[#fbbf24] mb-1"><i class="fa-solid fa-cloud-arrow-up mr-1"></i>Telefonlardan Katılım İçin:</p>
-          Bu dosyayı kaydedip <strong class="text-white">app.netlify.com/drop</strong> veya <strong class="text-white">tiiny.host</strong> adresine yükleyin. Oluşan linki akıllı tahtada açtığınızda QR kod otomatik çalışacaktır.
+          Bu sayfayı GitHub Pages linkiniz üzerinden açtığınızda QR kod otomatik olarak telefonların okuyabileceği şekilde çalışır.
         </div>
 
         <p id="lobby-qr-hint" class="text-slate-400 text-xs max-w-xs mb-4 leading-relaxed">
@@ -262,11 +304,14 @@
       <!-- Sağ: Katılan Öğrenciler -->
       <div class="lg:col-span-7 card-surface rounded-3xl p-6 sm:p-8 flex flex-col shadow-xl">
         <div class="flex items-center justify-between mb-5 pb-4 border-b border-slate-700/60">
-          <h2 class="font-times text-2xl sm:text-3xl font-bold text-white flex items-center gap-3">
-            <i class="fa-solid fa-users text-[#a78bfa]"></i>
-            Katılan Öğrenciler
-          </h2>
-          <span id="lobby-player-count" class="px-4 py-1.5 rounded-full bg-[#a78bfa]/15 text-[#a78bfa] font-bold text-base">
+          <div>
+            <h2 class="font-times text-2xl sm:text-3xl font-bold text-white flex items-center gap-3">
+              <i class="fa-solid fa-users text-[#a78bfa]"></i>
+              Katılan Öğrenciler
+            </h2>
+            <p class="text-xs text-slate-400 mt-1">İstediğiniz öğrenciyi yanındaki × ikonuyla odadan çıkarabilirsiniz.</p>
+          </div>
+          <span id="lobby-player-count" class="px-4 py-1.5 rounded-full bg-[#a78bfa]/15 text-[#a78bfa] font-bold text-base shrink-0">
             0 Öğrenci
           </span>
         </div>
@@ -278,10 +323,10 @@
     </div>
   </section>
 
-  <!-- 3. ÖĞRETMEN YARIŞMA EKRANI (ÇİFT SÜTUN: SOL %30 LİDERLİK + SAĞ %70 SORU) -->
+  <!-- 3. ÖĞRETMEN YARIŞMA EKRANI (ÇİFT SÜTUN: SOL %29 LİDERLİK + SAĞ %71 SORU) -->
   <section id="view-teacher-game" class="hidden flex-1 flex flex-col lg:flex-row min-h-screen w-full animate-fade-in">
-    <!-- SOL PANEL: CANLI LİDERLİK TABLOSU (~30%) -->
-    <aside class="w-full lg:w-[30%] xl:w-[29%] bg-[#131c31] border-b lg:border-b-0 lg:border-r border-slate-700/60 flex flex-col lg:h-screen lg:sticky lg:top-0">
+    <!-- SOL PANEL: CANLI LİDERLİK TABLOSU (~29%) -->
+    <aside class="w-full lg:w-[29%] xl:w-[28%] bg-[#131c31] border-b lg:border-b-0 lg:border-r border-slate-700/60 flex flex-col lg:h-screen lg:sticky lg:top-0">
       <div class="p-4 sm:p-5 border-b border-slate-700/60 flex items-center justify-between">
         <div>
           <h2 class="font-times text-xl sm:text-2xl font-bold text-white flex items-center gap-2">
@@ -300,12 +345,12 @@
       </div>
     </aside>
 
-    <!-- SAĞ ANA PANEL: SORU VE KONTROL EKRANI (~70%) -->
-    <div class="flex-1 flex flex-col p-4 sm:p-6 lg:p-8 justify-between min-h-screen">
+    <!-- SAĞ ANA PANEL: SORU VE KONTROL EKRANI (~71%) -->
+    <div class="flex-1 flex flex-col p-4 sm:p-6 lg:p-7 justify-between min-h-screen">
       <div>
         <!-- Üst Bilgi Barı -->
-        <div class="card-surface rounded-2xl p-4 sm:p-5 mb-5 flex flex-wrap items-center justify-between gap-4">
-          <div class="flex flex-wrap items-center gap-3">
+        <div class="card-surface rounded-2xl p-4 sm:p-5 mb-5 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2.5">
             <span id="teacher-q-number" class="px-3.5 py-1.5 rounded-xl bg-[#a78bfa]/15 text-[#a78bfa] font-bold text-base sm:text-lg border border-[#a78bfa]/30">
               Soru 1 / 30
             </span>
@@ -315,17 +360,20 @@
             <span class="px-3 py-1.5 rounded-xl bg-slate-800 text-slate-300 text-sm font-medium">
               Oda: <strong id="teacher-game-room-code" class="text-white tracking-wider">----</strong>
             </span>
+            <span id="teacher-paused-badge" class="hidden px-3 py-1.5 rounded-xl bg-[#fbbf24]/20 text-[#fbbf24] border border-[#fbbf24]/40 text-xs sm:text-sm font-bold animate-pulse">
+              <i class="fa-solid fa-pause mr-1"></i>DURAKLATILDI
+            </span>
           </div>
 
-          <div class="flex items-center gap-4">
+          <div class="flex items-center gap-3 sm:gap-4">
             <div class="text-right">
               <div class="text-xs text-slate-400">Yanıtlayan</div>
               <div id="teacher-answered-count" class="text-base sm:text-lg font-bold text-white">0 / 0</div>
             </div>
-            <!-- 60 Saniye Sayaç -->
-            <div class="flex items-center gap-2.5 px-4 py-2 rounded-2xl bg-[#0f172a] border border-slate-700/80">
+            <!-- Sayaç -->
+            <div id="teacher-timer-box" class="flex items-center gap-2.5 px-4 py-2 rounded-2xl bg-[#0f172a] border border-slate-700/80">
               <i class="fa-regular fa-clock text-[#fbbf24] text-xl"></i>
-              <span id="teacher-timer-text" class="font-times text-3xl sm:text-4xl font-bold text-[#34d399] tabular-nums w-12 text-center">
+              <span id="teacher-timer-text" class="font-times text-3xl sm:text-4xl font-bold text-[#34d399] tabular-nums min-w-[3rem] text-center">
                 60
               </span>
             </div>
@@ -338,7 +386,7 @@
         </div>
 
         <!-- Soru Metni Kartı -->
-        <div class="card-surface rounded-3xl p-6 sm:p-8 lg:p-10 mb-5 shadow-xl">
+        <div class="card-surface rounded-3xl p-6 sm:p-8 lg:p-9 mb-5 shadow-xl">
           <div id="teacher-question-text" class="font-times question-text text-2xl sm:text-3xl lg:text-[2rem] leading-snug sm:leading-relaxed text-white font-medium">
             <!-- Soru metni -->
           </div>
@@ -361,25 +409,53 @@
         </div>
       </div>
 
-      <!-- Alt Öğretmen Kontrol Barı -->
-      <div class="card-surface rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 mt-auto">
-        <button id="btn-toggle-sound" class="px-4 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium text-sm sm:text-base transition cursor-pointer flex items-center gap-2">
-          <i id="sound-icon" class="fa-solid fa-volume-high text-[#34d399]"></i>
-          <span id="sound-label">Ses Açık</span>
-        </button>
+      <!-- Alt Öğretmen Yönetim Barı -->
+      <div class="card-surface rounded-2xl p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3 mt-auto">
+        <!-- Sol Araçlar: Ses, Tam Ekran, Telefon Modu, Süre Ekleme -->
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btn-toggle-sound" type="button" class="px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium text-xs sm:text-sm transition cursor-pointer flex items-center gap-1.5" title="Ses Efektleri">
+            <i id="sound-icon" class="fa-solid fa-volume-high text-[#34d399]"></i>
+            <span id="sound-label">Ses Açık</span>
+          </button>
 
-        <div class="flex flex-wrap items-center gap-3">
-          <button id="btn-open-question" class="px-6 py-3 rounded-xl bg-[#34d399] hover:bg-[#10b981] text-[#0f172a] font-bold text-base sm:text-lg shadow-lg shadow-[#34d399]/20 transition cursor-pointer flex items-center gap-2">
+          <button type="button" class="btn-fullscreen-toggle px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium text-xs sm:text-sm transition cursor-pointer flex items-center gap-1.5" title="Tam Ekran Modu">
+            <i class="fa-solid fa-expand text-[#a78bfa]"></i>
+            <span>Tam Ekran</span>
+          </button>
+
+          <button id="btn-toggle-phone-mode" type="button" class="px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium text-xs sm:text-sm transition cursor-pointer flex items-center gap-1.5" title="Öğrenci telefon ekranında sadece cevap butonları mı yoksa soru da mı görünsün?">
+            <i class="fa-solid fa-mobile-screen-button text-[#fbbf24]"></i>
+            <span id="phone-mode-label">Telefonda: Sadece Cevap</span>
+          </button>
+
+          <!-- Süre Yönetim Butonları -->
+          <div id="teacher-time-controls" class="flex items-center gap-1.5 pl-1 border-l border-slate-700/80">
+            <button id="btn-add-15" type="button" class="px-2.5 py-2.5 rounded-xl bg-[#34d399]/15 hover:bg-[#34d399]/25 border border-[#34d399]/40 text-[#34d399] font-bold text-xs sm:text-sm transition cursor-pointer" title="Aktif soruya 15 saniye ekle">
+              +15 sn
+            </button>
+            <button id="btn-add-30" type="button" class="px-2.5 py-2.5 rounded-xl bg-[#34d399]/15 hover:bg-[#34d399]/25 border border-[#34d399]/40 text-[#34d399] font-bold text-xs sm:text-sm transition cursor-pointer" title="Aktif soruya 30 saniye ekle">
+              +30 sn
+            </button>
+            <button id="btn-pause-timer" type="button" class="hidden px-3 py-2.5 rounded-xl bg-[#fbbf24]/15 hover:bg-[#fbbf24]/25 border border-[#fbbf24]/40 text-[#fbbf24] font-bold text-xs sm:text-sm transition cursor-pointer flex items-center gap-1.5">
+              <i id="pause-icon" class="fa-solid fa-pause"></i>
+              <span id="pause-label">Duraklat</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Sağ Ana Akış Butonları -->
+        <div class="flex flex-wrap items-center gap-2.5 ml-auto">
+          <button id="btn-open-question" type="button" class="px-6 py-3 rounded-xl bg-[#34d399] hover:bg-[#10b981] text-[#0f172a] font-bold text-base sm:text-lg shadow-lg shadow-[#34d399]/20 transition cursor-pointer flex items-center gap-2">
             <i class="fa-solid fa-play"></i>
             <span>Soruyu Başlat</span>
           </button>
 
-          <button id="btn-reveal-answer" class="hidden px-6 py-3 rounded-xl bg-[#fbbf24] hover:bg-[#f59e0b] text-[#0f172a] font-bold text-base sm:text-lg shadow-lg shadow-[#fbbf24]/20 transition cursor-pointer flex items-center gap-2">
+          <button id="btn-reveal-answer" type="button" class="hidden px-6 py-3 rounded-xl bg-[#fbbf24] hover:bg-[#f59e0b] text-[#0f172a] font-bold text-base sm:text-lg shadow-lg shadow-[#fbbf24]/20 transition cursor-pointer flex items-center gap-2">
             <i class="fa-solid fa-check-double"></i>
             <span>Süreyi Bitir / Cevabı Göster</span>
           </button>
 
-          <button id="btn-next-question" class="hidden px-6 py-3 rounded-xl bg-[#a78bfa] hover:bg-[#8b5cf6] text-[#0f172a] font-bold text-base sm:text-lg shadow-lg shadow-[#a78bfa]/20 transition cursor-pointer flex items-center gap-2">
+          <button id="btn-next-question" type="button" class="hidden px-6 py-3 rounded-xl bg-[#a78bfa] hover:bg-[#8b5cf6] text-[#0f172a] font-bold text-base sm:text-lg shadow-lg shadow-[#a78bfa]/20 transition cursor-pointer flex items-center gap-2">
             <span id="btn-next-label">Sonraki Soru</span>
             <i class="fa-solid fa-arrow-right"></i>
           </button>
@@ -503,39 +579,43 @@
           <i class="fa-solid fa-hourglass-half"></i>
         </div>
         <h3 class="font-times text-2xl font-bold text-white mb-2">Yarışmaya Katıldınız!</h3>
-        <p class="text-slate-400 text-sm">Öğretmeniniz yarışmayı başlattığında sorular burada otomatik olarak açılacaktır.</p>
+        <p class="text-slate-400 text-sm">Öğretmeniniz yarışmayı başlattığında şıklar burada otomatik olarak açılacaktır.</p>
       </div>
 
       <!-- Durum B: Soru Hazırlanıyor -->
       <div id="student-state-ready" class="hidden card-surface rounded-3xl p-8 text-center">
         <span id="student-ready-qnum" class="inline-block px-3.5 py-1 rounded-full bg-[#a78bfa]/15 text-[#a78bfa] font-bold text-sm mb-4">Soru 1 / 30</span>
-        <h3 class="font-times text-2xl font-bold text-white mb-2">Hazır Olun!</h3>
-        <p class="text-slate-400 text-sm">Öğretmeniniz soruyu açtığında şıklar aktif olacaktır.</p>
+        <h3 class="font-times text-2xl font-bold text-white mb-2">Tahtaya Bakın, Hazır Olun!</h3>
+        <p class="text-slate-400 text-sm">Öğretmeniniz süreyi başlattığında cevap butonları aktif olacaktır.</p>
       </div>
 
-      <!-- Durum C: Aktif Soru & Şıklar -->
-      <div id="student-state-active" class="hidden flex flex-col gap-3">
+      <!-- Durum C: Aktif Soru & Cevap Butonları -->
+      <div id="student-state-active" class="hidden flex flex-col gap-3 flex-1">
         <div class="flex items-center justify-between gap-2 px-1">
           <span id="student-active-qnum" class="text-xs sm:text-sm font-bold text-[#a78bfa]">Soru 1 / 30</span>
-          <div class="flex items-center gap-2">
-            <button id="btn-toggle-student-q" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold cursor-pointer flex items-center gap-1.5">
-              <i class="fa-regular fa-eye-slash text-[#fbbf24]"></i>
-              <span>Tahtadan Oku</span>
-            </button>
-            <span id="student-active-timer" class="font-times text-xl font-bold text-[#34d399] tabular-nums">60 sn</span>
-          </div>
+          <span id="student-active-timer" class="font-times text-xl font-bold text-[#34d399] tabular-nums">60 sn</span>
         </div>
         <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden mb-1">
           <div id="student-timer-bar" class="h-full bg-[#34d399] transition-all duration-300" style="width: 100%;"></div>
         </div>
 
-        <!-- Telefonda soru metni ve belirgin soru kökü -->
-        <div id="student-question-preview" class="card-surface rounded-2xl p-4 font-times question-text text-[17px] sm:text-lg text-slate-100 leading-relaxed mb-1 space-y-3">
+        <!-- Duraklatıldı Uyarısı -->
+        <div id="student-paused-banner" class="hidden p-3 rounded-xl bg-[#fbbf24]/15 border border-[#fbbf24]/40 text-[#fbbf24] text-center text-sm font-bold">
+          <i class="fa-solid fa-pause mr-1.5"></i>Süre öğretmen tarafından duraklatıldı
+        </div>
+
+        <!-- Yalnızca Cevap Modu Bilgi Şeridi -->
+        <div id="student-board-hint" class="text-center py-2 px-3 rounded-xl bg-slate-800/70 border border-slate-700/60 text-xs sm:text-sm text-slate-300">
+          <i class="fa-solid fa-chalkboard text-[#34d399] mr-1.5"></i>Soruyu akıllı tahtadan okuyup doğru şıkkı seçin
+        </div>
+
+        <!-- Telefonda soru metni (Öğretmen açarsa görünür) -->
+        <div id="student-question-preview" class="hidden card-surface rounded-2xl p-4 font-times question-text text-[17px] sm:text-lg text-slate-100 leading-relaxed mb-1 space-y-3">
           <!-- Soru metni -->
         </div>
 
-        <!-- 4 Büyük Şık Butonu -->
-        <div id="student-options-list" class="grid grid-cols-1 gap-3">
+        <!-- 4 Cevap Butonu (Sadece Cevap Modu = 2x2 Dev Renkli Tuşlar, Soru+Cevap Modu = Liste) -->
+        <div id="student-options-list" class="grid grid-cols-2 gap-3.5 flex-1">
           <!-- JS ile doldurulacak -->
         </div>
       </div>
@@ -587,6 +667,18 @@
           Ana Menüye Dön
         </button>
       </div>
+
+      <!-- Durum G: Odadan Çıkarıldı -->
+      <div id="student-state-kicked" class="hidden card-surface rounded-3xl p-8 text-center border border-[#f87171]/40">
+        <div class="w-16 h-16 rounded-full bg-[#f87171]/15 text-[#f87171] flex items-center justify-center text-3xl mx-auto mb-4">
+          <i class="fa-solid fa-user-slash"></i>
+        </div>
+        <h3 class="font-times text-2xl font-bold text-white mb-2">Odadan Çıkarıldınız</h3>
+        <p class="text-slate-400 text-sm mb-6">Öğretmeniniz tarafından bu yarışma odasından çıkarıldınız.</p>
+        <button id="btn-student-kicked-home" class="w-full py-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-semibold cursor-pointer">
+          Ana Menüye Dön
+        </button>
+      </div>
     </div>
 
     <!-- Alt Oda Bilgisi -->
@@ -598,7 +690,7 @@
   <!-- PeerJS & Uygulama Mantığı -->
   <script>
     // =========================================================================
-    // 1. 20 SORULUK KARIŞIK VE ZOR LGS TÜRKÇE SORU HAVUZU
+    // 1. 30 SORULUK KARIŞIK VE ZOR LGS TÜRKÇE SORU HAVUZU
     // =========================================================================
     const QUESTIONS = [
       {
@@ -634,7 +726,7 @@
       },
       {
         topic: "Cümlenin Ögeleri",
-        text: "Teke Yarımadası'ndayız. Güneşli bir gündeyiz. Gelincikler, ladenler, papatyalar, orkideler ve geyik otları insana mutluluk veriyor. Oradan oraya zıplayan oğlaklar var. Mis gibi kokan portakal ağacı çiçekleriyle mest oluyoruz. Kış olsaydı bu ağaçlara bakıp ağzımızın suyu akardı. Likya yolundayız. Tarihî bir yoldayız.\n\nBu metnin cümlelerindeki yüklemler için aşağıdakilerden hangisi söylenemez?",
+        text: "Teke Yarımadası'ndayız. Güneşli bir gündeyiz. Gelincikler, ladenler, papatyalar, orkideler ve geyik otları insana mutluluk veriyor. Oradan oraya zıplayan oğlaklar var. Mis gibi kokan portakal ağacı çiçekleriyle mest oluyoruz. Kış olsaydı bu ağaçlara bakıp ağzımızın suyu akardı. Likya yolundayız. Tarihî bir yoldayız.\n\nBu metnin cümlelerindeki yüklemler için aşağıdakilerden hangisi <u>söylenemez</u>?",
         options: {
           A: "Yüklem belirtisiz isim tamlamasından oluşmuştur.",
           B: "Yüklem fiilimsiden oluşmuştur.",
@@ -720,7 +812,7 @@
       },
       {
         topic: "Cümlenin Ögeleri",
-        text: '(I) Sığır, koyun, keçi ve antilopların boynuzları "keratin" adı verilen sert bir maddeyle kaplı içi boş bir kemikten oluşur. (II) Bu hayvanların boynuzları doğumdan hemen sonra oluşur. (III) Her yıl, kemik yapının çevresinde yeni bir keratin kılıf oluşur. (IV) Sığır, koyun, keçi ve antilopların boynuzlarında dallanma yoktur.\n\nNumaralanmış cümlelerden hangisinde yer tamlayıcısı yoktur?',
+        text: '(I) Sığır, koyun, keçi ve antilopların boynuzları "keratin" adı verilen sert bir maddeyle kaplı içi boş bir kemikten oluşur. (II) Bu hayvanların boynuzları doğumdan hemen sonra oluşur. (III) Her yıl, kemik yapının çevresinde yeni bir keratin kılıf oluşur. (IV) Sığır, koyun, keçi ve antilopların boynuzlarında dallanma yoktur.\n\nNumaralanmış cümlelerden hangisinde yer tamlayıcısı <u>yoktur</u>?',
         options: { A: "I", B: "II", C: "III", D: "IV" },
         correct: "B",
         explanation: 'II. cümlede "doğumdan hemen sonra" zaman bildirdiği için zarf tamlayıcısıdır; cümlede yer tamlayıcısı yoktur.'
@@ -921,34 +1013,35 @@
     // =========================================================================
     // 2. UYGULAMA DURUMU (STATE) VE BAĞLANTI DEĞİŞKENLERİ
     // =========================================================================
-    const QUESTION_DURATION = 60; // Saniye
+    const DEFAULT_DURATION = 60; // Varsayılan soru süresi (saniye)
     const PEER_PREFIX = 'tr8-yarisma-oda-';
 
     let appRole = null; // 'teacher' | 'student'
     let roomCode = null;
     let roomState = null;
 
-    // PeerJS & Yerel BroadcastChannel (Aynı tarayıcıda test + çoklu cihaz desteği)
+    // PeerJS & Yerel BroadcastChannel
     let peer = null;
-    let hostConnections = new Map(); // teacher: conn.peer -> DataConnection
-    let studentConn = null;          // student: DataConnection to host
+    let hostConnections = new Map();
+    let studentConn = null;
     let localChannel = null;
 
     // Öğrenci kimliği
     let studentId = 'std_' + Math.random().toString(36).slice(2, 10);
     let studentName = '';
     let selectedBranch = '8/A';
-    let hideQuestionOnPhone = false;
+    let lastRenderedStudentKey = '';
 
-    // Sayaç & Ses
+    // Sayaç, Ses ve Onay Penceresi
     let timerInterval = null;
     let studentTimerInterval = null;
     let soundEnabled = true;
     let lastTickSec = -1;
     let audioCtx = null;
+    let pendingConfirmAction = null;
 
     // =========================================================================
-    // 3. YARDIMCI FONKSİYONLAR (GÖRÜNÜM, BİLDİRİM, SES, FORMAT)
+    // 3. YARDIMCI FONKSİYONLAR (GÖRÜNÜM, BİLDİRİM, TAM EKRAN, SES, MODAL)
     // =========================================================================
     function showView(viewId) {
       const views = [
@@ -984,6 +1077,44 @@
         toast.style.transition = 'opacity 0.3s ease';
         setTimeout(() => toast.remove(), 300);
       }, 3200);
+    }
+
+    function openConfirmModal(title, message, onConfirm) {
+      document.getElementById('confirm-modal-title').textContent = title;
+      document.getElementById('confirm-modal-msg').textContent = message;
+      pendingConfirmAction = onConfirm;
+      document.getElementById('confirm-modal').classList.remove('hidden');
+    }
+
+    function closeConfirmModal() {
+      pendingConfirmAction = null;
+      document.getElementById('confirm-modal').classList.add('hidden');
+    }
+
+    // Tam Ekran Modu Aç/Kapat
+    function toggleFullscreen() {
+      try {
+        const docEl = document.documentElement;
+        const isFs = document.fullscreenElement || document.webkitFullscreenElement;
+        if (!isFs) {
+          if (docEl.requestFullscreen) docEl.requestFullscreen();
+          else if (docEl.webkitRequestFullscreen) docEl.webkitRequestFullscreen();
+        } else {
+          if (document.exitFullscreen) document.exitFullscreen();
+          else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+        }
+      } catch (e) {
+        showToast('Tarayıcı tam ekran modunu desteklemiyor.', 'warning');
+      }
+    }
+
+    function updateFullscreenButtons() {
+      const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+      document.querySelectorAll('.btn-fullscreen-toggle').forEach(btn => {
+        btn.innerHTML = isFs
+          ? '<i class="fa-solid fa-compress text-[#fbbf24]"></i><span>Tam Ekrandan Çık</span>'
+          : '<i class="fa-solid fa-expand text-[#a78bfa]"></i><span>Tam Ekran</span>';
+      });
     }
 
     function escapeHTML(str) {
@@ -1024,7 +1155,7 @@
         </div>`;
     }
 
-    // Web Audio API ile hafif ses efektleri
+    // Web Audio API ile ses efektleri
     function playTone(freq, duration = 0.12, type = 'sine', volume = 0.08) {
       if (!soundEnabled) return;
       try {
@@ -1043,18 +1174,34 @@
         gain.connect(audioCtx.destination);
         osc.start();
         osc.stop(audioCtx.currentTime + duration);
-      } catch (e) {
-        // Ses engellenmişse sessizce geç
+      } catch (e) {}
+    }
+
+    // Son 20 saniye giderek artan ve son 5 saniyede hızlanan gerilim sesi
+    function playCountdownTension(remaining) {
+      if (!soundEnabled || remaining <= 0 || remaining > 20) return;
+      const progress = (20 - remaining) / 19; // 0 (20. sn) -> 1 (1. sn)
+      const freq = 460 + progress * 520;      // 460 Hz -> 980 Hz
+      const vol = 0.035 + progress * 0.145;   // Ses seviyesi giderek artar
+      const wave = remaining <= 7 ? 'sawtooth' : 'triangle';
+
+      playTone(freq, remaining <= 5 ? 0.09 : 0.11, wave, vol);
+      // Son 5 saniyede çift vuruş (kalp atışı / hızlanma hissi)
+      if (remaining <= 5) {
+        setTimeout(() => {
+          playTone(freq * 1.18, 0.08, 'triangle', Math.min(0.2, vol * 0.9));
+        }, 220);
       }
     }
 
     function playSoundEffect(name) {
       if (!soundEnabled) return;
-      if (name === 'tick') {
-        playTone(660, 0.08, 'triangle', 0.06);
-      } else if (name === 'join') {
+      if (name === 'join') {
         playTone(523.25, 0.1, 'sine', 0.06);
         setTimeout(() => playTone(659.25, 0.14, 'sine', 0.06), 80);
+      } else if (name === 'timeup') {
+        playTone(330, 0.25, 'sawtooth', 0.14);
+        setTimeout(() => playTone(261.63, 0.35, 'sawtooth', 0.15), 200);
       } else if (name === 'reveal') {
         playTone(440, 0.12, 'sine', 0.07);
         setTimeout(() => playTone(554.37, 0.12, 'sine', 0.07), 90);
@@ -1064,6 +1211,18 @@
           setTimeout(() => playTone(f, 0.2, 'triangle', 0.08), idx * 120);
         });
       }
+    }
+
+    function getRemainingSeconds(stateObj) {
+      if (!stateObj) return DEFAULT_DURATION;
+      const total = stateObj.questionDuration || DEFAULT_DURATION;
+      if (stateObj.status === 'ready') return total;
+      if (stateObj.status !== 'active') return 0;
+      if (stateObj.isPaused) {
+        return Math.max(0, Math.ceil((stateObj.pausedRemainingMs || 0) / 1000));
+      }
+      const elapsedMs = Date.now() - (stateObj.questionStartedAt || Date.now());
+      return Math.max(0, Math.ceil((total * 1000 - elapsedMs) / 1000));
     }
 
     function getSortedPlayers(stateObj) {
@@ -1156,7 +1315,7 @@
         qrHint.classList.add('hidden');
         qrContainer.innerHTML = `<div class="text-center p-2 text-slate-700">
           <i class="fa-solid fa-qrcode text-4xl mb-1 text-slate-400"></i>
-          <div class="text-[11px] font-semibold">Web'e yüklenince<br>otomatik oluşur</div>
+          <div class="text-[11px] font-semibold">Web linkinde<br>otomatik oluşur</div>
         </div>`;
       }
     }
@@ -1165,23 +1324,86 @@
       if (!roomState) return;
       const payload = { type: 'state', state: roomState };
 
-      // 1) PeerJS üzerinden bağlı tüm telefonlara gönder
       hostConnections.forEach((conn, peerId) => {
         if (conn && conn.open) {
-          try {
-            conn.send(payload);
-          } catch (e) {}
+          try { conn.send(payload); } catch (e) {}
         } else {
           hostConnections.delete(peerId);
         }
       });
 
-      // 2) Aynı tarayıcıdaki sekmeler için BroadcastChannel
       if (localChannel) {
-        try {
-          localChannel.postMessage(payload);
-        } catch (e) {}
+        try { localChannel.postMessage(payload); } catch (e) {}
       }
+    }
+
+    // Öğrenciyi Odadan Çıkarma (Kick)
+    function requestKickPlayer(pid) {
+      if (!roomState || !roomState.players[pid]) return;
+      const p = roomState.players[pid];
+      openConfirmModal(
+        'Öğrenciyi Odadan Çıkar',
+        `"${p.name} (${p.branch})" adlı öğrenciyi yarışma odasından çıkarmak istiyor musunuz?`,
+        () => {
+          delete roomState.players[pid];
+          if (!roomState.kickedIds.includes(pid)) {
+            roomState.kickedIds.push(pid);
+          }
+          showToast(`${p.name} odadan çıkarıldı.`, 'warning');
+          renderTeacherUI();
+          broadcastRoomState();
+        }
+      );
+    }
+
+    // Aktif veya Bekleyen Soruya Ekstra Süre Ekleme
+    function addExtraTime(seconds) {
+      if (!roomState) return;
+      if (roomState.status !== 'ready' && roomState.status !== 'active') return;
+
+      roomState.questionDuration = (roomState.questionDuration || DEFAULT_DURATION) + seconds;
+      if (roomState.status === 'active' && roomState.isPaused) {
+        roomState.pausedRemainingMs = (roomState.pausedRemainingMs || 0) + seconds * 1000;
+      }
+
+      const rem = getRemainingSeconds(roomState);
+      updateTimerVisuals('teacher-timer-text', 'teacher-timer-bar', rem, roomState.questionDuration, false);
+      showToast(`Soruya +${seconds} saniye eklendi!`, 'success');
+      broadcastRoomState();
+    }
+
+    // Sayacı Duraklat / Devam Et
+    function togglePauseTimer() {
+      if (!roomState || roomState.status !== 'active') return;
+
+      if (!roomState.isPaused) {
+        const totalMs = (roomState.questionDuration || DEFAULT_DURATION) * 1000;
+        const elapsedMs = Date.now() - (roomState.questionStartedAt || Date.now());
+        roomState.pausedRemainingMs = Math.max(0, totalMs - elapsedMs);
+        roomState.isPaused = true;
+        showToast('Süre duraklatıldı.', 'warning');
+      } else {
+        const totalMs = (roomState.questionDuration || DEFAULT_DURATION) * 1000;
+        roomState.questionStartedAt = Date.now() - (totalMs - (roomState.pausedRemainingMs || 0));
+        roomState.isPaused = false;
+        showToast('Süre devam ediyor!', 'success');
+      }
+      renderTeacherUI();
+      broadcastRoomState();
+    }
+
+    // Telefonda Sadece Cevap / Soru+Cevap Geçişi
+    function togglePhoneQuestionMode() {
+      if (!roomState) return;
+      roomState.phoneShowQuestion = !roomState.phoneShowQuestion;
+      renderTeacherUI();
+      broadcastRoomState();
+      showToast(
+        roomState.phoneShowQuestion
+          ? 'Öğrenci telefonlarında soru metni de görünecek.'
+          : 'Öğrenci telefonlarında sadece A-B-C-D cevap tuşları görünecek.',
+        'info'
+      );
     }
 
     function handleIncomingTeacherMessage(msg, sourceConn = null) {
@@ -1190,6 +1412,10 @@
       if (msg.type === 'join') {
         const pid = msg.playerId;
         if (!pid || !msg.name) return;
+        if (roomState.kickedIds && roomState.kickedIds.includes(pid)) {
+          broadcastRoomState();
+          return;
+        }
         const existing = roomState.players[pid];
         if (!existing) {
           roomState.players[pid] = {
@@ -1216,21 +1442,20 @@
         const player = roomState.players[pid];
 
         if (!player) return;
-        if (roomState.status !== 'active' || roomState.currentQuestionIndex !== qIdx) return;
-        if (player.answers[qIdx]) return; // Zaten yanıtlamış
+        if (roomState.status !== 'active' || roomState.isPaused || roomState.currentQuestionIndex !== qIdx) return;
+        if (player.answers[qIdx]) return;
 
         const q = QUESTIONS[qIdx];
         if (!q) return;
 
-        const elapsedSec = Math.max(0, (Date.now() - roomState.questionStartedAt) / 1000);
-        const remainingSec = Math.max(0, Math.ceil(QUESTION_DURATION - elapsedSec));
+        const remainingSec = getRemainingSeconds(roomState);
         const isCorrect = choice === q.correct;
 
         let earnedPoints = 0;
         if (isCorrect) {
           player.streak = (player.streak || 0) + 1;
           const streakBonus = player.streak >= 2 ? 100 : 0;
-          earnedPoints = 500 + (remainingSec * 10) + streakBonus;
+          earnedPoints = 500 + (Math.min(remainingSec, 90) * 10) + streakBonus;
           player.score = (player.score || 0) + earnedPoints;
           player.correctCount = (player.correctCount || 0) + 1;
         } else {
@@ -1247,7 +1472,6 @@
         renderTeacherUI();
         broadcastRoomState();
 
-        // Tüm öğrenciler yanıtladıysa bilgilendir
         const totalPlayers = Object.keys(roomState.players).length;
         const answeredCount = Object.values(roomState.players).filter(p => p.answers[qIdx]).length;
         if (totalPlayers > 0 && answeredCount === totalPlayers) {
@@ -1271,7 +1495,11 @@
         status: 'lobby', // lobby | ready | active | revealed | finished
         currentQuestionIndex: 0,
         questionStartedAt: null,
-        questionDuration: QUESTION_DURATION,
+        questionDuration: DEFAULT_DURATION,
+        isPaused: false,
+        pausedRemainingMs: 0,
+        phoneShowQuestion: false, // Varsayılan: Telefonda SADECE A-B-C-D cevap tuşları
+        kickedIds: [],
         players: {}
       };
 
@@ -1281,13 +1509,11 @@
       renderTeacherUI();
       showView('view-teacher-lobby');
 
-      // Aynı tarayıcı içi iletişim
       try {
         localChannel = new BroadcastChannel(PEER_PREFIX + roomCode);
         localChannel.onmessage = (ev) => handleIncomingTeacherMessage(ev.data, null);
       } catch (e) {}
 
-      // PeerJS çoklu cihaz bağlantısı
       setSyncBadge('<i class="fa-solid fa-spinner fa-spin mr-1"></i>Canlı bağlantı hazırlanıyor...', 'loading');
       if (typeof Peer === 'undefined') {
         setSyncBadge('<i class="fa-solid fa-wifi mr-1"></i>Yerel Mod (PeerJS yüklenemedi)', 'warn');
@@ -1325,6 +1551,8 @@
       roomState.status = 'ready';
       roomState.currentQuestionIndex = 0;
       roomState.questionStartedAt = null;
+      roomState.questionDuration = DEFAULT_DURATION;
+      roomState.isPaused = false;
       showView('view-teacher-game');
       renderTeacherUI();
       broadcastRoomState();
@@ -1334,6 +1562,8 @@
       if (!roomState) return;
       roomState.status = 'active';
       roomState.questionStartedAt = Date.now();
+      roomState.isPaused = false;
+      roomState.pausedRemainingMs = 0;
       lastTickSec = -1;
       renderTeacherUI();
       broadcastRoomState();
@@ -1353,34 +1583,37 @@
           timerInterval = null;
           return;
         }
-        const elapsed = (Date.now() - roomState.questionStartedAt) / 1000;
-        const remaining = Math.max(0, Math.ceil(QUESTION_DURATION - elapsed));
-        updateTimerVisuals('teacher-timer-text', 'teacher-timer-bar', remaining, false);
+        const total = roomState.questionDuration || DEFAULT_DURATION;
+        const remaining = getRemainingSeconds(roomState);
+        updateTimerVisuals('teacher-timer-text', 'teacher-timer-bar', remaining, total, false);
 
-        if (remaining <= 5 && remaining > 0 && remaining !== lastTickSec) {
+        if (roomState.isPaused) return;
+
+        // Son 20 saniye ses artarak azalsın
+        if (remaining <= 20 && remaining > 0 && remaining !== lastTickSec) {
           lastTickSec = remaining;
-          playSoundEffect('tick');
+          playCountdownTension(remaining);
         }
 
         if (remaining <= 0) {
           clearInterval(timerInterval);
           timerInterval = null;
-          revealCurrentQuestion();
+          playSoundEffect('timeup');
+          revealCurrentQuestion(true);
         }
       };
 
       updateTick();
-      timerInterval = setInterval(updateTick, 250);
+      timerInterval = setInterval(updateTick, 200);
     }
 
-    function revealCurrentQuestion() {
+    function revealCurrentQuestion(fromTimeout = false) {
       if (!roomState) return;
       if (timerInterval) {
         clearInterval(timerInterval);
         timerInterval = null;
       }
       const qIdx = roomState.currentQuestionIndex;
-      // Yanıt vermeyenlerin serisini sıfırla
       Object.values(roomState.players).forEach(p => {
         if (!p.answers[qIdx]) {
           p.streak = 0;
@@ -1388,7 +1621,8 @@
       });
 
       roomState.status = 'revealed';
-      playSoundEffect('reveal');
+      roomState.isPaused = false;
+      if (!fromTimeout) playSoundEffect('reveal');
       renderTeacherUI();
       broadcastRoomState();
     }
@@ -1407,21 +1641,31 @@
       roomState.currentQuestionIndex += 1;
       roomState.status = 'ready';
       roomState.questionStartedAt = null;
+      roomState.questionDuration = DEFAULT_DURATION;
+      roomState.isPaused = false;
+      roomState.pausedRemainingMs = 0;
       renderTeacherUI();
       broadcastRoomState();
     }
 
-    function updateTimerVisuals(textId, barId, remaining, isStudent = false) {
+    function updateTimerVisuals(textId, barId, remaining, totalDuration = DEFAULT_DURATION, isStudent = false) {
       const textEl = document.getElementById(textId);
       const barEl = document.getElementById(barId);
-      const pct = Math.max(0, Math.min(100, (remaining / QUESTION_DURATION) * 100));
+      const pct = Math.max(0, Math.min(100, (remaining / Math.max(1, totalDuration)) * 100));
 
       if (textEl) {
         textEl.textContent = isStudent ? `${remaining} sn` : `${remaining}`;
-        textEl.classList.remove('text-[#34d399]', 'text-[#fbbf24]', 'text-[#f87171]');
-        if (remaining > 20) textEl.classList.add('text-[#34d399]');
-        else if (remaining > 10) textEl.classList.add('text-[#fbbf24]');
-        else textEl.classList.add('text-[#f87171]');
+        textEl.classList.remove('text-[#34d399]', 'text-[#fbbf24]', 'text-[#f87171]', 'animate-urgent');
+        if (remaining > 20) {
+          textEl.classList.add('text-[#34d399]');
+        } else if (remaining > 10) {
+          textEl.classList.add('text-[#fbbf24]');
+        } else {
+          textEl.classList.add('text-[#f87171]');
+          if (remaining > 0 && roomState && roomState.status === 'active' && !roomState.isPaused) {
+            textEl.classList.add('animate-urgent');
+          }
+        }
       }
       if (barEl) {
         barEl.style.width = `${pct}%`;
@@ -1445,25 +1689,28 @@
           lobbyListEl.innerHTML = `
             <div class="col-span-full flex flex-col items-center justify-center py-14 text-slate-500 text-center">
               <i class="fa-solid fa-user-clock text-4xl mb-3 opacity-60"></i>
-              <p class="text-sm">Öğrencilerin oda kodunu girip katılması bekleniyor...</p>
+              <p class="text-sm">Öğrencilerin QR kodu okutup veya oda kodunu girip katılması bekleniyor...</p>
             </div>`;
         } else {
           lobbyListEl.innerHTML = sorted.map(p => `
-            <div class="flex items-center justify-between p-3.5 rounded-2xl bg-[#0f172a] border border-slate-700/70 animate-fade-in">
+            <div class="flex items-center justify-between gap-2 p-3.5 rounded-2xl bg-[#0f172a] border border-slate-700/70 animate-fade-in">
               <div class="flex items-center gap-3 min-w-0">
                 <span class="px-2.5 py-1 rounded-lg bg-[#a78bfa]/15 text-[#a78bfa] font-bold text-xs shrink-0">${escapeHTML(p.branch)}</span>
                 <span class="font-semibold text-white truncate">${escapeHTML(p.name)}</span>
               </div>
-              <i class="fa-solid fa-circle-check text-[#34d399] text-sm shrink-0"></i>
+              <button type="button" data-kick-id="${escapeHTML(p.id)}" class="btn-kick-player w-7 h-7 rounded-lg bg-slate-800 hover:bg-[#f87171]/20 text-slate-400 hover:text-[#f87171] flex items-center justify-center text-xs transition cursor-pointer shrink-0" title="Odadan Çıkar">
+                <i class="fa-solid fa-xmark"></i>
+              </button>
             </div>
           `).join('');
         }
       }
 
-      // Eğer oyun ekranındaysak
+      // Oyun ekranı
       if (roomState.status === 'ready' || roomState.status === 'active' || roomState.status === 'revealed') {
         const qIdx = roomState.currentQuestionIndex;
         const q = QUESTIONS[qIdx];
+        const totalDur = roomState.questionDuration || DEFAULT_DURATION;
 
         document.getElementById('teacher-q-number').textContent = `Soru ${qIdx + 1} / ${QUESTIONS.length}`;
         const topicEl = document.getElementById('teacher-q-topic');
@@ -1474,15 +1721,37 @@
 
         document.getElementById('teacher-question-text').innerHTML = formatQuestionHTML(q.text, false);
 
-        // Yanıtlayan sayısı
         const answeredCount = sorted.filter(p => p.answers && p.answers[qIdx]).length;
         document.getElementById('teacher-answered-count').textContent = `${answeredCount} / ${sorted.length}`;
 
-        // Sayaç başlangıç görüntüsü
-        if (roomState.status === 'ready') {
-          updateTimerVisuals('teacher-timer-text', 'teacher-timer-bar', QUESTION_DURATION, false);
-        } else if (roomState.status === 'revealed') {
-          updateTimerVisuals('teacher-timer-text', 'teacher-timer-bar', 0, false);
+        // Telefon modu etiketi
+        document.getElementById('phone-mode-label').textContent = roomState.phoneShowQuestion
+          ? 'Telefonda: Soru + Cevap'
+          : 'Telefonda: Sadece Cevap';
+
+        // Duraklatıldı rozeti & butonu
+        const pausedBadge = document.getElementById('teacher-paused-badge');
+        const btnPause = document.getElementById('btn-pause-timer');
+        const pauseIcon = document.getElementById('pause-icon');
+        const pauseLabel = document.getElementById('pause-label');
+        const timeControls = document.getElementById('teacher-time-controls');
+
+        if (roomState.status === 'active') {
+          btnPause.classList.remove('hidden');
+          timeControls.classList.remove('hidden');
+          pausedBadge.classList.toggle('hidden', !roomState.isPaused);
+          pauseIcon.className = roomState.isPaused ? 'fa-solid fa-play' : 'fa-solid fa-pause';
+          pauseLabel.textContent = roomState.isPaused ? 'Devam Et' : 'Duraklat';
+        } else if (roomState.status === 'ready') {
+          btnPause.classList.add('hidden');
+          timeControls.classList.remove('hidden');
+          pausedBadge.classList.add('hidden');
+          updateTimerVisuals('teacher-timer-text', 'teacher-timer-bar', totalDur, totalDur, false);
+        } else {
+          btnPause.classList.add('hidden');
+          timeControls.classList.add('hidden');
+          pausedBadge.classList.add('hidden');
+          updateTimerVisuals('teacher-timer-text', 'teacher-timer-bar', 0, totalDur, false);
         }
 
         // Sol Canlı Liderlik Tablosu
@@ -1515,7 +1784,7 @@
               : '';
 
             return `
-              <div class="flex items-center justify-between gap-2 p-3 rounded-2xl bg-[#1e293b]/90 border border-slate-700/60">
+              <div class="group flex items-center justify-between gap-2 p-3 rounded-2xl bg-[#1e293b]/90 border border-slate-700/60">
                 <div class="flex items-center gap-2.5 min-w-0">
                   <div class="w-7 h-7 rounded-lg flex items-center justify-center font-bold text-xs shrink-0 ${rankColor}">${rank}</div>
                   <div class="min-w-0">
@@ -1530,7 +1799,12 @@
                     </div>
                   </div>
                 </div>
-                <div class="font-bold text-[#34d399] text-base tabular-nums shrink-0">${p.score || 0}</div>
+                <div class="flex items-center gap-2 shrink-0">
+                  <div class="font-bold text-[#34d399] text-base tabular-nums">${p.score || 0}</div>
+                  <button type="button" data-kick-id="${escapeHTML(p.id)}" class="btn-kick-player w-6 h-6 rounded-md bg-slate-800/80 hover:bg-[#f87171]/20 text-slate-500 hover:text-[#f87171] flex items-center justify-center text-[11px] transition cursor-pointer" title="Odadan Çıkar">
+                    <i class="fa-solid fa-xmark"></i>
+                  </button>
+                </div>
               </div>
             `;
           }).join('');
@@ -1564,10 +1838,17 @@
               </div>
             </div>` : '';
 
+          const letterColors = {
+            A: 'bg-rose-500/20 text-rose-300 border-rose-500/40',
+            B: 'bg-sky-500/20 text-sky-300 border-sky-500/40',
+            C: 'bg-amber-500/20 text-amber-300 border-amber-500/40',
+            D: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+          };
+
           return `
             <div class="option-card rounded-2xl p-4 sm:p-5 flex flex-col justify-between ${extraClass}">
               <div class="flex items-start gap-3.5">
-                <span class="w-9 h-9 rounded-xl flex items-center justify-center font-bold text-lg shrink-0 ${isRevealed && isCorrect ? 'bg-[#34d399] text-[#0f172a]' : 'bg-[#0f172a] text-[#a78bfa] border border-slate-700'}">
+                <span class="w-9 h-9 rounded-xl flex items-center justify-center font-bold text-lg shrink-0 border ${isRevealed && isCorrect ? 'bg-[#34d399] text-[#0f172a] border-[#34d399]' : letterColors[letter]}">
                   ${letter}
                 </span>
                 <div class="font-times option-text text-xl sm:text-2xl text-white leading-snug pt-0.5">${q.options[letter]}</div>
@@ -1603,6 +1884,11 @@
           btnNextLabel.textContent = (qIdx + 1 >= QUESTIONS.length) ? 'Podyumu Göster' : 'Sonraki Soru';
         }
       }
+
+      // Kick butonlarını bağla
+      document.querySelectorAll('.btn-kick-player').forEach(btn => {
+        btn.onclick = () => requestKickPlayer(btn.getAttribute('data-kick-id'));
+      });
     }
 
     function renderTeacherPodium() {
@@ -1619,9 +1905,7 @@
 
       top3El.innerHTML = podiumOrder.map(slot => {
         const p = sorted[slot.idx];
-        if (!p) {
-          return `<div class="hidden md:block"></div>`;
-        }
+        if (!p) return `<div class="hidden md:block"></div>`;
         return `
           <div class="rounded-3xl border p-6 flex flex-col items-center justify-center text-center ${slot.color} ${slot.height}">
             <span class="w-11 h-11 rounded-2xl flex items-center justify-center font-extrabold text-xl mb-3 ${slot.badge}">${slot.medal}</span>
@@ -1682,16 +1966,10 @@
     function sendToTeacher(payload) {
       let sent = false;
       if (studentConn && studentConn.open) {
-        try {
-          studentConn.send(payload);
-          sent = true;
-        } catch (e) {}
+        try { studentConn.send(payload); sent = true; } catch (e) {}
       }
       if (localChannel) {
-        try {
-          localChannel.postMessage(payload);
-          sent = true;
-        } catch (e) {}
+        try { localChannel.postMessage(payload); sent = true; } catch (e) {}
       }
       return sent;
     }
@@ -1714,6 +1992,7 @@
       appRole = 'student';
       roomCode = codeInput;
       studentName = nameInput;
+      lastRenderedStudentKey = '';
 
       const submitBtn = document.getElementById('btn-submit-join');
       submitBtn.disabled = true;
@@ -1723,6 +2002,18 @@
       const onStateReceived = (newState) => {
         if (!newState || newState.roomCode !== roomCode) return;
         roomState = newState;
+
+        // Eğer öğretmen tarafından çıkarıldıysa
+        if (roomState.kickedIds && roomState.kickedIds.includes(studentId)) {
+          joined = true;
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Odaya Katıl';
+          showView('view-student-game');
+          setStudentStatePanel('student-state-kicked');
+          cleanupNetworking();
+          return;
+        }
+
         if (!joined) {
           joined = true;
           submitBtn.disabled = false;
@@ -1736,13 +2027,10 @@
         renderStudentUI();
       };
 
-      // 1) Yerel sekme kanalı
       try {
         localChannel = new BroadcastChannel(PEER_PREFIX + roomCode);
         localChannel.onmessage = (ev) => {
-          if (ev.data && ev.data.type === 'state') {
-            onStateReceived(ev.data.state);
-          }
+          if (ev.data && ev.data.type === 'state') onStateReceived(ev.data.state);
         };
         localChannel.postMessage({
           type: 'join',
@@ -1752,7 +2040,6 @@
         });
       } catch (e) {}
 
-      // 2) PeerJS ile öğretmene bağlan
       if (typeof Peer !== 'undefined') {
         try {
           peer = new Peer(undefined, { debug: 0 });
@@ -1767,9 +2054,7 @@
               });
             });
             studentConn.on('data', (data) => {
-              if (data && data.type === 'state') {
-                onStateReceived(data.state);
-              }
+              if (data && data.type === 'state') onStateReceived(data.state);
             });
             studentConn.on('error', () => {
               if (!joined) {
@@ -1792,7 +2077,6 @@
         }
       }
 
-      // 8 saniye içinde bağlanamazsa butonu aç
       setTimeout(() => {
         if (!joined) {
           submitBtn.disabled = false;
@@ -1809,7 +2093,8 @@
         'student-state-active',
         'student-state-answered',
         'student-state-revealed',
-        'student-state-finished'
+        'student-state-finished',
+        'student-state-kicked'
       ];
       ids.forEach(id => {
         const el = document.getElementById(id);
@@ -1822,22 +2107,12 @@
       }
     }
 
-    function applyPhoneQuestionVisibility() {
-      const qPreview = document.getElementById('student-question-preview');
-      const toggleBtn = document.getElementById('btn-toggle-student-q');
-      if (!qPreview || !toggleBtn) return;
-      qPreview.classList.toggle('hidden', hideQuestionOnPhone);
-      toggleBtn.innerHTML = hideQuestionOnPhone
-        ? '<i class="fa-regular fa-eye text-[#34d399]"></i><span>Soruyu Göster</span>'
-        : '<i class="fa-regular fa-eye-slash text-[#fbbf24]"></i><span>Tahtadan Oku</span>';
-    }
-
     function manageStudentTimer() {
       if (studentTimerInterval) {
         clearInterval(studentTimerInterval);
         studentTimerInterval = null;
       }
-      if (!roomState || roomState.status !== 'active' || !roomState.questionStartedAt) return;
+      if (!roomState || roomState.status !== 'active') return;
 
       const tick = () => {
         if (!roomState || roomState.status !== 'active') {
@@ -1845,16 +2120,16 @@
           studentTimerInterval = null;
           return;
         }
-        const elapsed = (Date.now() - roomState.questionStartedAt) / 1000;
-        const remaining = Math.max(0, Math.ceil(QUESTION_DURATION - elapsed));
-        updateTimerVisuals('student-active-timer', 'student-timer-bar', remaining, true);
+        const total = roomState.questionDuration || DEFAULT_DURATION;
+        const remaining = getRemainingSeconds(roomState);
+        updateTimerVisuals('student-active-timer', 'student-timer-bar', remaining, total, true);
       };
       tick();
-      studentTimerInterval = setInterval(tick, 300);
+      studentTimerInterval = setInterval(tick, 250);
     }
 
     function submitStudentAnswer(choice) {
-      if (!roomState || roomState.status !== 'active') return;
+      if (!roomState || roomState.status !== 'active' || roomState.isPaused) return;
       const qIdx = roomState.currentQuestionIndex;
       sendToTeacher({
         type: 'answer',
@@ -1892,28 +2167,59 @@
         } else {
           setStudentStatePanel('student-state-active');
           document.getElementById('student-active-qnum').textContent = `Soru ${qIdx + 1} / ${QUESTIONS.length} • ${q.topic}`;
-          document.getElementById('student-question-preview').innerHTML = formatQuestionHTML(q.text, true);
-          applyPhoneQuestionVisibility();
+          document.getElementById('student-paused-banner').classList.toggle('hidden', !roomState.isPaused);
           manageStudentTimer();
 
-          const optionsList = document.getElementById('student-options-list');
-          const letters = ['A', 'B', 'C', 'D'];
-          optionsList.innerHTML = letters.map(letter => `
-            <button type="button" data-choice="${letter}" class="student-opt-btn option-card option-card-interactive rounded-2xl p-4 text-left flex items-start gap-3.5 cursor-pointer">
-              <span class="w-9 h-9 rounded-xl bg-[#0f172a] border border-slate-700 text-[#a78bfa] font-bold text-lg flex items-center justify-center shrink-0">
-                ${letter}
-              </span>
-              <span class="font-times option-text text-lg text-white leading-snug pt-0.5">${q.options[letter]}</span>
-            </button>
-          `).join('');
+          const showQ = !!roomState.phoneShowQuestion;
+          const renderKey = `${qIdx}_${showQ}_${!!roomState.isPaused}`;
+          if (lastRenderedStudentKey !== renderKey) {
+            lastRenderedStudentKey = renderKey;
+            const qPreview = document.getElementById('student-question-preview');
+            const boardHint = document.getElementById('student-board-hint');
+            const optionsList = document.getElementById('student-options-list');
+            const letters = ['A', 'B', 'C', 'D'];
 
-          optionsList.querySelectorAll('.student-opt-btn').forEach(btn => {
-            btn.addEventListener('click', () => {
-              submitStudentAnswer(btn.getAttribute('data-choice'));
+            if (showQ) {
+              qPreview.innerHTML = formatQuestionHTML(q.text, true);
+              qPreview.classList.remove('hidden');
+              boardHint.classList.add('hidden');
+              optionsList.className = 'grid grid-cols-1 gap-3';
+              optionsList.innerHTML = letters.map(letter => `
+                <button type="button" data-choice="${letter}" ${roomState.isPaused ? 'disabled' : ''} class="student-opt-btn option-card option-card-interactive rounded-2xl p-4 text-left flex items-start gap-3.5 cursor-pointer disabled:opacity-50">
+                  <span class="w-9 h-9 rounded-xl bg-[#0f172a] border border-slate-700 text-[#a78bfa] font-bold text-lg flex items-center justify-center shrink-0">
+                    ${letter}
+                  </span>
+                  <span class="font-times option-text text-lg text-white leading-snug pt-0.5">${q.options[letter]}</span>
+                </button>
+              `).join('');
+            } else {
+              // SADECE CEVAP MODU (Kahoot tarzı dev renkli A-B-C-D tuşları)
+              qPreview.classList.add('hidden');
+              boardHint.classList.remove('hidden');
+              optionsList.className = 'grid grid-cols-2 gap-3.5 flex-1 min-h-[300px]';
+              const padStyles = {
+                A: { bg: 'bg-rose-600 hover:bg-rose-500 border-rose-400/50', icon: 'fa-solid fa-play -rotate-90' },
+                B: { bg: 'bg-sky-600 hover:bg-sky-500 border-sky-400/50', icon: 'fa-solid fa-diamond' },
+                C: { bg: 'bg-amber-500 hover:bg-amber-400 border-amber-300/60 text-[#0f172a]', icon: 'fa-solid fa-circle' },
+                D: { bg: 'bg-emerald-600 hover:bg-emerald-500 border-emerald-400/50', icon: 'fa-solid fa-square' }
+              };
+              optionsList.innerHTML = letters.map(letter => `
+                <button type="button" data-choice="${letter}" ${roomState.isPaused ? 'disabled' : ''} class="student-opt-btn pad-btn rounded-3xl border-2 shadow-xl flex flex-col items-center justify-center gap-2 min-h-[140px] cursor-pointer disabled:opacity-45 ${padStyles[letter].bg}">
+                  <i class="${padStyles[letter].icon} text-xl opacity-80"></i>
+                  <span class="font-times text-5xl sm:text-6xl font-extrabold tracking-wider">${letter}</span>
+                </button>
+              `).join('');
+            }
+
+            optionsList.querySelectorAll('.student-opt-btn').forEach(btn => {
+              btn.addEventListener('click', () => {
+                submitStudentAnswer(btn.getAttribute('data-choice'));
+              });
             });
-          });
+          }
         }
       } else if (roomState.status === 'revealed') {
+        lastRenderedStudentKey = '';
         setStudentStatePanel('student-state-revealed');
         const myAns = myData.answers && myData.answers[qIdx];
         const iconEl = document.getElementById('student-result-icon');
@@ -1946,6 +2252,7 @@
         document.getElementById('student-current-rank').textContent = `${myRank}.`;
         document.getElementById('student-result-explanation').textContent = q.explanation;
       } else if (roomState.status === 'finished') {
+        lastRenderedStudentKey = '';
         setStudentStatePanel('student-state-finished');
         document.getElementById('student-final-rank').textContent = `${myRank}.`;
         document.getElementById('student-final-correct').textContent = `${myData.correctCount || 0}/${QUESTIONS.length}`;
@@ -1981,6 +2288,20 @@
         document.getElementById('input-room-code').focus();
       });
 
+      // Onay modalı
+      document.getElementById('btn-confirm-cancel').addEventListener('click', closeConfirmModal);
+      document.getElementById('btn-confirm-ok').addEventListener('click', () => {
+        if (typeof pendingConfirmAction === 'function') pendingConfirmAction();
+        closeConfirmModal();
+      });
+
+      // Tam ekran butonları
+      document.querySelectorAll('.btn-fullscreen-toggle').forEach(btn => {
+        btn.addEventListener('click', toggleFullscreen);
+      });
+      document.addEventListener('fullscreenchange', updateFullscreenButtons);
+      document.addEventListener('webkitfullscreenchange', updateFullscreenButtons);
+
       // Öğretmen kontrolleri
       document.getElementById('btn-teacher-back-home').addEventListener('click', () => {
         cleanupNetworking();
@@ -1990,7 +2311,7 @@
       document.getElementById('btn-copy-join-link').addEventListener('click', () => {
         const joinUrl = getJoinUrl(roomCode);
         if (!joinUrl) {
-          showToast('Link oluşturmak için dosyayı önce web\'e (Netlify/Tiiny) yükleyin.', 'warning');
+          showToast('Link oluşturmak için sayfayı GitHub Pages adresinizden açın.', 'warning');
           return;
         }
         copyTextFallback(joinUrl);
@@ -1998,10 +2319,16 @@
 
       document.getElementById('btn-start-quiz').addEventListener('click', startQuizFromLobby);
       document.getElementById('btn-open-question').addEventListener('click', openCurrentQuestion);
-      document.getElementById('btn-reveal-answer').addEventListener('click', revealCurrentQuestion);
+      document.getElementById('btn-reveal-answer').addEventListener('click', () => revealCurrentQuestion(false));
       document.getElementById('btn-next-question').addEventListener('click', nextTeacherQuestion);
       document.getElementById('btn-download-csv').addEventListener('click', downloadResultsCSV);
       document.getElementById('btn-new-game').addEventListener('click', createTeacherRoom);
+
+      // Yeni öğretmen yönetim butonları
+      document.getElementById('btn-add-15').addEventListener('click', () => addExtraTime(15));
+      document.getElementById('btn-add-30').addEventListener('click', () => addExtraTime(30));
+      document.getElementById('btn-pause-timer').addEventListener('click', togglePauseTimer);
+      document.getElementById('btn-toggle-phone-mode').addEventListener('click', togglePhoneQuestionMode);
 
       // Ses aç/kapat
       document.getElementById('btn-toggle-sound').addEventListener('click', () => {
@@ -2029,15 +2356,15 @@
 
       // Öğrenci giriş ve kontrolleri
       document.getElementById('form-student-join').addEventListener('submit', joinRoomAsStudent);
-      document.getElementById('btn-toggle-student-q').addEventListener('click', () => {
-        hideQuestionOnPhone = !hideQuestionOnPhone;
-        applyPhoneQuestionVisibility();
-      });
       document.getElementById('btn-student-back-home').addEventListener('click', () => {
         cleanupNetworking();
         showView('view-home');
       });
       document.getElementById('btn-student-finish-home').addEventListener('click', () => {
+        cleanupNetworking();
+        showView('view-home');
+      });
+      document.getElementById('btn-student-kicked-home').addEventListener('click', () => {
         cleanupNetworking();
         showView('view-home');
       });

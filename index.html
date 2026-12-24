@@ -39,9 +39,9 @@
       overflow-x: hidden;
     }
 
-    /* Soru metinleri, şıklar ve ana başlıklar için Times New Roman */
+    /* Soru metinleri, şıklar ve ana başlıklar için Times New Roman (Pardus'ta Liberation Serif yedeği ile) */
     .font-times {
-      font-family: "Times New Roman", Times, Georgia, serif !important;
+      font-family: "Times New Roman", "Liberation Serif", Times, Georgia, serif !important;
     }
 
     /* Özel kaydırma çubuğu */
@@ -618,6 +618,21 @@
         <p class="text-slate-500 text-sm mt-1">Oda kodunu girin, adınızı yazın ve kendi ikonunuzu seçin.</p>
       </div>
 
+      <!-- Kaldığı Yerden Devam Et Kartı (Önceki aktif oturum varsa görünür) -->
+      <div id="student-resume-box" class="hidden mb-5 p-4 rounded-2xl bg-emerald-50 border border-emerald-300 text-left">
+        <div class="flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <div class="text-xs font-bold uppercase tracking-wider text-emerald-700">
+              <i class="fa-solid fa-rotate-left mr-1"></i>Önceki Oturum Bulundu
+            </div>
+            <div id="student-resume-info" class="text-sm font-bold text-slate-900 truncate mt-0.5"></div>
+          </div>
+          <button id="btn-student-resume" type="button" class="px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shrink-0 transition cursor-pointer">
+            Devam Et
+          </button>
+        </div>
+      </div>
+
       <form id="form-student-join" class="space-y-4">
         <div>
           <label for="input-room-code" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Oda Kodu</label>
@@ -649,12 +664,12 @@
             </label>
             <span id="avatar-sync-note" class="text-[11px] font-medium text-slate-400">Alınan ikonlar kilitlenir</span>
           </div>
-          <div id="avatar-picker-grid" class="grid grid-cols-7 sm:grid-cols-8 gap-1.5 max-h-44 overflow-y-auto p-2 rounded-2xl bg-slate-50 border border-slate-200">
-            <!-- 44 İkon JS ile doldurulacak -->
+          <div id="avatar-picker-grid" class="grid grid-cols-6 sm:grid-cols-8 gap-1.5 p-2.5 rounded-2xl bg-slate-50 border border-slate-200 max-h-44 overflow-y-auto">
+            <!-- 44 benzersiz ikon JS ile doldurulacak -->
           </div>
         </div>
 
-        <button id="btn-submit-join" type="submit" class="w-full py-4 rounded-2xl bg-violet-600 hover:bg-violet-700 text-white font-bold text-lg shadow-lg shadow-violet-600/20 transition cursor-pointer mt-2">
+        <button id="btn-submit-join" type="submit" class="w-full py-3.5 rounded-2xl bg-violet-600 hover:bg-violet-700 text-white font-bold text-base shadow-lg shadow-violet-600/20 transition cursor-pointer mt-2">
           Odaya Katıl
         </button>
       </form>
@@ -786,9 +801,15 @@
       </div>
     </div>
 
-    <!-- Alt Oda Bilgisi -->
-    <div class="text-center text-xs text-slate-400 mt-4">
-      Oda Kodu: <span id="student-footer-room" class="font-semibold text-slate-600">----</span>
+    <!-- Alt Oda Bilgisi ve Bağlantı Yenileme -->
+    <div class="flex items-center justify-center gap-3 text-xs text-slate-400 mt-4">
+      <span>Oda Kodu: <span id="student-footer-room" class="font-semibold text-slate-600">----</span></span>
+      <span id="student-conn-status" class="inline-flex items-center gap-1 text-emerald-600 font-semibold">
+        <i class="fa-solid fa-circle text-[8px]"></i> Bağlı
+      </span>
+      <button id="btn-student-reconnect" type="button" class="hidden px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-800 font-bold cursor-pointer">
+        <i class="fa-solid fa-rotate mr-1"></i>Yeniden Bağlan
+      </button>
     </div>
   </section>
 
@@ -808,6 +829,7 @@
     const DEFAULT_QUIZ_LIMIT = 20;
     const PEER_PREFIX = 'lgs-turkce-yarisma-oda-';
     const OPTION_LETTERS = ['A', 'B', 'C', 'D'];
+    const STUDENT_SESSION_KEY = 'lgs_turkce_yarisma_session_v1';
 
     // 44 Benzersiz İkon (Hayvanlar, Çiçekler, Böcekler, Doğa)
     const AVATAR_POOL = [
@@ -826,11 +848,14 @@
     let roomState = null; // Öğretmenin ana oda durumu
     let studentSafeState = null; // Öğrenciye gelen güvenli oda durumu
     let studentId = null;
+    let studentCurrentRoomCode = '';
     let studentProfile = { name: '', branch: '8/A', avatar: AVATAR_POOL[0] };
     let selectedBranch = '8/A';
     let selectedAvatar = AVATAR_POOL[0];
     let takenAvatarsSet = new Set();
     let studentLocalAnswer = { qIdx: -1, optionIndex: -1 };
+    let studentReconnectTimer = null;
+    let isStudentReconnecting = false;
 
     let timerInterval = null;
     let studentTimerInterval = null;
@@ -1220,6 +1245,11 @@
         clearInterval(studentTimerInterval);
         studentTimerInterval = null;
       }
+      if (studentReconnectTimer) {
+        clearTimeout(studentReconnectTimer);
+        studentReconnectTimer = null;
+      }
+      isStudentReconnecting = false;
       teacherConns.forEach(c => { try { c.close(); } catch (e) {} });
       teacherConns.clear();
       if (studentConn) {
@@ -1233,6 +1263,60 @@
       roomState = null;
       studentSafeState = null;
       studentLocalAnswer = { qIdx: -1, optionIndex: -1 };
+    }
+
+    function saveStudentSession(data) {
+      try {
+        localStorage.setItem(STUDENT_SESSION_KEY, JSON.stringify({
+          roomCode: data.roomCode,
+          playerId: data.playerId,
+          name: data.name,
+          branch: data.branch,
+          avatar: data.avatar,
+          savedAt: Date.now()
+        }));
+      } catch (e) {}
+    }
+
+    function loadStudentSession() {
+      try {
+        const raw = localStorage.getItem(STUDENT_SESSION_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        // 3 saatten eski oturumları yok say
+        if (!parsed || !parsed.roomCode || !parsed.playerId || (Date.now() - (parsed.savedAt || 0) > 3 * 60 * 60 * 1000)) {
+          localStorage.removeItem(STUDENT_SESSION_KEY);
+          return null;
+        }
+        return parsed;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function clearStudentSession() {
+      try {
+        localStorage.removeItem(STUDENT_SESSION_KEY);
+      } catch (e) {}
+    }
+
+    function updateStudentConnUI(status) {
+      const statusEl = document.getElementById('student-conn-status');
+      const btnReconn = document.getElementById('btn-student-reconnect');
+      if (!statusEl || !btnReconn) return;
+      if (status === 'connected') {
+        statusEl.className = 'inline-flex items-center gap-1 text-emerald-600 font-semibold';
+        statusEl.innerHTML = '<i class="fa-solid fa-circle text-[8px]"></i> Bağlı';
+        btnReconn.classList.add('hidden');
+      } else if (status === 'reconnecting') {
+        statusEl.className = 'inline-flex items-center gap-1 text-amber-600 font-semibold';
+        statusEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-[10px]"></i> Yeniden bağlanıyor...';
+        btnReconn.classList.add('hidden');
+      } else {
+        statusEl.className = 'inline-flex items-center gap-1 text-red-600 font-semibold';
+        statusEl.innerHTML = '<i class="fa-solid fa-circle-exclamation text-[10px]"></i> Bağlantı koptu';
+        btnReconn.classList.remove('hidden');
+      }
     }
 
     function cleanupAvatarProbe() {
@@ -1291,6 +1375,7 @@
         pausedRemainingMs: 0,
         showQuestionOnPhone: false,
         players: {},
+        kickedIds: {},
         pendingAnswers: {}, // Adil puanlama: cevaplar burada bekler, reveal'da puanlanır
         lastRoundResults: {}
       };
@@ -1346,6 +1431,34 @@
         return;
       }
 
+      // 1.5) Bağlantısı kopan veya yanlışlıkla çıkan öğrencinin kaldığı yerden devam etmesi
+      if (msg.type === 'rejoin') {
+        const pid = String(msg.playerId || '');
+        if (roomState.kickedIds && roomState.kickedIds[pid]) {
+          try { conn.send({ type: 'kicked' }); } catch (e) {}
+          return;
+        }
+        const existing = roomState.players[pid];
+        if (!existing) {
+          try {
+            conn.send({ type: 'rejoin_failed', message: 'Önceki oturum bulunamadı, lütfen tekrar katılın.' });
+          } catch (e) {}
+          return;
+        }
+        teacherConns.set(pid, conn);
+        try {
+          conn.send({
+            type: 'joined',
+            playerId: pid,
+            resumed: true,
+            profile: { name: existing.name, branch: existing.branch, avatar: existing.avatar },
+            state: buildStudentSafeState()
+          });
+        } catch (e) {}
+        renderTeacherUI();
+        return;
+      }
+
       // 2) Öğrenci odaya katılım isteği
       if (msg.type === 'join') {
         const cleanName = String(msg.name || '').trim().slice(0, 28);
@@ -1353,6 +1466,31 @@
         let chosenAvatar = AVATAR_POOL.includes(msg.avatar) ? msg.avatar : AVATAR_POOL[0];
         if (!cleanName) {
           conn.send({ type: 'join_error', message: 'Lütfen geçerli bir ad yazın.' });
+          return;
+        }
+
+        // Aynı ad ve şube ile daha önce katılıp bağlantısı kopmuş bir öğrenci varsa kaldığı yerden devam ettir
+        const normName = cleanName.toLocaleLowerCase('tr-TR');
+        const disconnectedMatch = Object.values(roomState.players).find(p => {
+          const sameIdentity = p.name.toLocaleLowerCase('tr-TR') === normName && p.branch === cleanBranch;
+          const oldConn = teacherConns.get(p.id);
+          const isOffline = !oldConn || !oldConn.open;
+          return sameIdentity && isOffline;
+        });
+
+        if (disconnectedMatch) {
+          teacherConns.set(disconnectedMatch.id, conn);
+          try {
+            conn.send({
+              type: 'joined',
+              playerId: disconnectedMatch.id,
+              resumed: true,
+              profile: { name: disconnectedMatch.name, branch: disconnectedMatch.branch, avatar: disconnectedMatch.avatar },
+              state: buildStudentSafeState()
+            });
+          } catch (e) {}
+          showToast(`${disconnectedMatch.name} kaldığı yerden geri döndü!`, 'info');
+          renderTeacherUI();
           return;
         }
 
@@ -1439,6 +1577,8 @@
             setTimeout(() => { try { conn.close(); } catch (e) {} }, 150);
           }
           teacherConns.delete(playerId);
+          if (!roomState.kickedIds) roomState.kickedIds = {};
+          roomState.kickedIds[playerId] = true;
           delete roomState.players[playerId];
           delete roomState.pendingAnswers[playerId];
           if (roomState.lastRoundResults) delete roomState.lastRoundResults[playerId];
@@ -2027,8 +2167,7 @@
     function probeTakenAvatars(roomCode) {
       cleanupAvatarProbe();
       const note = document.getElementById('avatar-sync-note');
-      if (note) note.textContent = 'Oda kontrol ediliyor...';
-
+      if (note) note.textContent = 'İkonlar kontrol ediliyor...';
       try {
         avatarProbePeer = new Peer({ debug: 0 });
         avatarProbePeer.on('open', () => {
@@ -2041,19 +2180,209 @@
               takenAvatarsSet = new Set(msg.avatars || []);
               renderAvatarPicker();
               if (note) note.textContent = `${takenAvatarsSet.size} ikon kullanımda`;
+              try { conn.close(); } catch (e) {}
               cleanupAvatarProbe();
             }
           });
-          setTimeout(() => {
-            if (avatarProbePeer) {
-              if (note && note.textContent === 'Oda kontrol ediliyor...') {
-                note.textContent = 'Alınan ikonlar kilitlenir';
-              }
-              cleanupAvatarProbe();
-            }
-          }, 4500);
+        });
+        avatarProbePeer.on('error', () => {
+          if (note) note.textContent = 'Oda kodu bekleniyor';
         });
       } catch (e) {}
+    }
+
+    function updateStudentResumeCard(filterRoomCode = '') {
+      const box = document.getElementById('student-resume-box');
+      const info = document.getElementById('student-resume-info');
+      if (!box || !info) return;
+      const saved = loadStudentSession();
+      if (saved && (!filterRoomCode || saved.roomCode === filterRoomCode)) {
+        info.textContent = `${saved.avatar || '🦁'} ${saved.name} (${saved.branch}) • Oda ${saved.roomCode}`;
+        box.classList.remove('hidden');
+      } else {
+        box.classList.add('hidden');
+      }
+    }
+
+    function bindStudentConnectionEvents(conn, roomCode, connectTimeout, submitBtn, isResumeAttempt) {
+      conn.on('data', (msg) => {
+        if (!msg) return;
+        if (msg.type === 'avatar_taken') {
+          clearTimeout(connectTimeout);
+          takenAvatarsSet = new Set(msg.takenAvatars || []);
+          renderAvatarPicker();
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'Odaya Katıl';
+          }
+          showToast(msg.message || 'Bu ikon alınmış, başka bir ikon seçin.', 'warning');
+          cleanupNetworking();
+          return;
+        }
+        if (msg.type === 'rejoin_failed') {
+          clearTimeout(connectTimeout);
+          clearStudentSession();
+          updateStudentResumeCard();
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'Odaya Katıl';
+          }
+          showToast(msg.message || 'Önceki oturum sona ermiş, yeniden katılabilirsiniz.', 'warning');
+          cleanupNetworking();
+          showView('view-student-join');
+          return;
+        }
+        if (msg.type === 'join_error') {
+          clearTimeout(connectTimeout);
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'Odaya Katıl';
+          }
+          showToast(msg.message || 'Katılım başarısız.', 'error');
+          cleanupNetworking();
+          return;
+        }
+        if (msg.type === 'joined') {
+          clearTimeout(connectTimeout);
+          isStudentReconnecting = false;
+          studentId = msg.playerId;
+          studentCurrentRoomCode = roomCode;
+          studentProfile = msg.profile || studentProfile;
+          studentSafeState = msg.state;
+
+          saveStudentSession({
+            roomCode,
+            playerId: studentId,
+            name: studentProfile.name,
+            branch: studentProfile.branch,
+            avatar: studentProfile.avatar
+          });
+
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'Odaya Katıl';
+          }
+
+          document.getElementById('student-header-avatar').textContent = studentProfile.avatar;
+          document.getElementById('student-badge-branch').textContent = studentProfile.branch;
+          document.getElementById('student-header-name').textContent = studentProfile.name;
+          document.getElementById('student-footer-room').textContent = roomCode;
+          updateStudentConnUI('connected');
+
+          showView('view-student-game');
+          renderStudentUI();
+          if (msg.resumed) {
+            showToast('Kaldığınız yerden devam ediyorsunuz!', 'success');
+          }
+          return;
+        }
+        if (msg.type === 'state') {
+          studentSafeState = msg.state;
+          updateStudentConnUI('connected');
+          renderStudentUI();
+          return;
+        }
+        if (msg.type === 'kicked') {
+          clearStudentSession();
+          studentSafeState = { status: 'kicked' };
+          renderStudentUI();
+          return;
+        }
+      });
+
+      conn.on('close', () => {
+        if (!studentId || !studentSafeState) return;
+        if (studentSafeState.status === 'kicked' || studentSafeState.status === 'finished') return;
+        updateStudentConnUI('disconnected');
+        scheduleAutoReconnect();
+      });
+
+      conn.on('error', () => {
+        clearTimeout(connectTimeout);
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Odaya Katıl';
+        }
+        if (isResumeAttempt && studentId) {
+          updateStudentConnUI('disconnected');
+        } else {
+          showToast('Oda bağlantısı kurulamadı.', 'error');
+        }
+      });
+    }
+
+    function scheduleAutoReconnect() {
+      if (isStudentReconnecting) return;
+      const saved = loadStudentSession();
+      if (!saved) return;
+      if (studentSafeState && (studentSafeState.status === 'kicked' || studentSafeState.status === 'finished')) return;
+
+      isStudentReconnecting = true;
+      updateStudentConnUI('reconnecting');
+      if (studentReconnectTimer) clearTimeout(studentReconnectTimer);
+      studentReconnectTimer = setTimeout(() => {
+        rejoinSavedStudentSession(true);
+      }, 1500);
+    }
+
+    function rejoinSavedStudentSession(silent = false) {
+      const saved = loadStudentSession();
+      if (!saved) {
+        if (!silent) showToast('Devam edilecek kayıtlı oturum bulunamadı.', 'warning');
+        return;
+      }
+
+      cleanupAvatarProbe();
+      if (studentReconnectTimer) {
+        clearTimeout(studentReconnectTimer);
+        studentReconnectTimer = null;
+      }
+      if (studentConn) {
+        try { studentConn.close(); } catch (e) {}
+        studentConn = null;
+      }
+      if (peer) {
+        try { peer.destroy(); } catch (e) {}
+        peer = null;
+      }
+
+      isStudentReconnecting = true;
+      studentId = saved.playerId;
+      studentCurrentRoomCode = saved.roomCode;
+      studentProfile = { name: saved.name, branch: saved.branch, avatar: saved.avatar };
+      updateStudentConnUI('reconnecting');
+
+      try {
+        peer = new Peer({ debug: 0 });
+        const connectTimeout = setTimeout(() => {
+          if (!studentConn || !studentConn.open) {
+            isStudentReconnecting = false;
+            updateStudentConnUI('disconnected');
+            if (!silent) showToast('Odaya yeniden bağlanılamadı. Tekrar deneyin.', 'error');
+          }
+        }, 8000);
+
+        peer.on('open', () => {
+          studentConn = peer.connect(PEER_PREFIX + saved.roomCode, { reliable: true });
+          studentConn.on('open', () => {
+            studentConn.send({
+              type: 'rejoin',
+              playerId: saved.playerId
+            });
+          });
+          bindStudentConnectionEvents(studentConn, saved.roomCode, connectTimeout, null, true);
+        });
+
+        peer.on('error', () => {
+          clearTimeout(connectTimeout);
+          isStudentReconnecting = false;
+          updateStudentConnUI('disconnected');
+          if (!silent) showToast('Oda artık açık değil veya bağlantı koptu.', 'error');
+        });
+      } catch (e) {
+        isStudentReconnecting = false;
+        updateStudentConnUI('disconnected');
+      }
     }
 
     function joinRoomAsStudent(event) {
@@ -2077,6 +2406,7 @@
 
       cleanupAvatarProbe();
       cleanupNetworking();
+      studentId = null;
 
       submitBtn.disabled = true;
       submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-2"></i>Odaya Bağlanılıyor...';
@@ -2102,62 +2432,7 @@
               avatar: selectedAvatar
             });
           });
-
-          studentConn.on('data', (msg) => {
-            if (!msg) return;
-            if (msg.type === 'avatar_taken') {
-              clearTimeout(connectTimeout);
-              takenAvatarsSet = new Set(msg.takenAvatars || []);
-              renderAvatarPicker();
-              submitBtn.disabled = false;
-              submitBtn.textContent = 'Odaya Katıl';
-              showToast(msg.message || 'Bu ikon alınmış, başka bir ikon seçin.', 'warning');
-              cleanupNetworking();
-              return;
-            }
-            if (msg.type === 'join_error') {
-              clearTimeout(connectTimeout);
-              submitBtn.disabled = false;
-              submitBtn.textContent = 'Odaya Katıl';
-              showToast(msg.message || 'Katılım başarısız.', 'error');
-              cleanupNetworking();
-              return;
-            }
-            if (msg.type === 'joined') {
-              clearTimeout(connectTimeout);
-              studentId = msg.playerId;
-              studentProfile = msg.profile || { name, branch: selectedBranch, avatar: selectedAvatar };
-              studentSafeState = msg.state;
-              submitBtn.disabled = false;
-              submitBtn.textContent = 'Odaya Katıl';
-
-              document.getElementById('student-header-avatar').textContent = studentProfile.avatar;
-              document.getElementById('student-badge-branch').textContent = studentProfile.branch;
-              document.getElementById('student-header-name').textContent = studentProfile.name;
-              document.getElementById('student-footer-room').textContent = roomCode;
-
-              showView('view-student-game');
-              renderStudentUI();
-              return;
-            }
-            if (msg.type === 'state') {
-              studentSafeState = msg.state;
-              renderStudentUI();
-              return;
-            }
-            if (msg.type === 'kicked') {
-              studentSafeState = { status: 'kicked' };
-              renderStudentUI();
-              return;
-            }
-          });
-
-          studentConn.on('error', () => {
-            clearTimeout(connectTimeout);
-            submitBtn.disabled = false;
-            submitBtn.textContent = 'Odaya Katıl';
-            showToast('Oda bağlantısı kurulamadı.', 'error');
-          });
+          bindStudentConnectionEvents(studentConn, roomCode, connectTimeout, submitBtn, false);
         });
 
         peer.on('error', () => {
@@ -2431,6 +2706,27 @@
       document.getElementById('btn-mode-student').addEventListener('click', () => {
         showView('view-student-join');
         renderAvatarPicker();
+        updateStudentResumeCard();
+      });
+      document.getElementById('btn-student-resume').addEventListener('click', () => rejoinSavedStudentSession(false));
+      document.getElementById('btn-student-reconnect').addEventListener('click', () => rejoinSavedStudentSession(false));
+
+      // Telefon ekranı uyanınca veya internet geri gelince bağlantıyı otomatik kontrol et
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && studentId && studentSafeState &&
+            studentSafeState.status !== 'kicked' && studentSafeState.status !== 'finished') {
+          if (!studentConn || !studentConn.open) {
+            scheduleAutoReconnect();
+          }
+        }
+      });
+      window.addEventListener('online', () => {
+        if (studentId && studentSafeState &&
+            studentSafeState.status !== 'kicked' && studentSafeState.status !== 'finished') {
+          if (!studentConn || !studentConn.open) {
+            scheduleAutoReconnect();
+          }
+        }
       });
 
       // Öğretmen lobi kontrolleri
@@ -2491,10 +2787,12 @@
         ev.target.value = val;
         if (val.length === 4) {
           probeTakenAvatars(val);
+          updateStudentResumeCard(val);
         } else {
           cleanupAvatarProbe();
           takenAvatarsSet = new Set();
           renderAvatarPicker();
+          updateStudentResumeCard();
         }
       });
 
@@ -2506,10 +2804,12 @@
         showView('view-home');
       });
       document.getElementById('btn-student-finish-home').addEventListener('click', () => {
+        clearStudentSession();
         cleanupNetworking();
         showView('view-home');
       });
       document.getElementById('btn-student-kicked-home').addEventListener('click', () => {
+        clearStudentSession();
         cleanupNetworking();
         showView('view-home');
       });
@@ -2520,9 +2820,16 @@
         const odaParam = params.get('oda');
         if (odaParam && /^\d{4}$/.test(odaParam.trim())) {
           const cleanCode = odaParam.trim();
+          const saved = loadStudentSession();
+          // Aynı oda için kayıtlı oturum varsa doğrudan kaldığı yerden devam ettir
+          if (saved && saved.roomCode === cleanCode) {
+            rejoinSavedStudentSession(false);
+            return;
+          }
           document.getElementById('input-room-code').value = cleanCode;
           showView('view-student-join');
           probeTakenAvatars(cleanCode);
+          updateStudentResumeCard(cleanCode);
           document.getElementById('input-student-name').focus();
           return;
         }
